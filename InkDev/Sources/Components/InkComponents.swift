@@ -340,6 +340,7 @@ enum FileKind {
     case crash
     case font
     case plist
+    case deb
     case any
 
     var title: String {
@@ -350,6 +351,7 @@ enum FileKind {
         case .crash: return "选择 .ips / .crash"
         case .font: return "选择 .ttf / .otf"
         case .plist: return "选择 .plist"
+        case .deb: return "选择 .deb 文件"
         case .any: return "选择文件"
         }
     }
@@ -375,6 +377,10 @@ enum FileKind {
                     .font, .data]
         case .plist:
             return [UTType(filenameExtension: "plist") ?? .data, .data]
+        case .deb:
+            return [UTType(filenameExtension: "deb") ?? .data,
+                    UTType(filenameExtension: "dpkg") ?? .data,
+                    .data]
         case .any:
             return [.data, .item]
         }

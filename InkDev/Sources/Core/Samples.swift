@@ -28,6 +28,7 @@ enum SampleLibrary {
     static var profile: URL? { url("sample-developer.mobileprovision") }
     static var p12: URL? { url("sample-developer.p12") }
     static var crash: URL? { url("sample-crash.ips") }
+    static var deb: URL? { url("sample-tweak.deb") }
     static var profilePlist: URL? { url("sample-profile.plist") }
 
     static var sampleP12Password: String { "inkdev" }

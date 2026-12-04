@@ -20,6 +20,7 @@ enum InkModule: String, CaseIterable, Identifiable {
     case crash = "诊断"
     case format = "工坊"
     case probe = "探针"
+    case deb = "安检"
 
     var id: String { rawValue }
 
@@ -30,6 +31,7 @@ enum InkModule: String, CaseIterable, Identifiable {
         case .crash: return "崩溃诊断"
         case .format: return "格式工坊"
         case .probe: return "设备探针"
+        case .deb: return "插件安检"
         }
     }
 
@@ -40,6 +42,7 @@ enum InkModule: String, CaseIterable, Identifiable {
         case .crash: return "stethoscope"
         case .format: return "square.grid.2x2"
         case .probe: return "gauge"
+        case .deb: return "shield.lefthalf.filled"
         }
     }
 }
@@ -77,6 +80,9 @@ struct RootView: View {
                     ProbeModuleView()
                         .opacity(selected == .probe ? 1.0 : 0)
                         .allowsHitTesting(selected == .probe)
+                    DebModuleView()
+                        .opacity(selected == .deb ? 1.0 : 0)
+                        .allowsHitTesting(selected == .deb)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
@@ -196,12 +202,13 @@ struct AboutView: View {
                     InkNotice(level: .success, text: "完全离线：App 内没有任何网络请求代码，也不引入第三方库。你的 .ipa、证书、崩溃日志都只在本机解析。")
 
                     VStack(alignment: .leading, spacing: 8) {
-                        InkSectionTitle(title: "五个模块")
+                        InkSectionTitle(title: "六个模块")
                         aboutRow("shippingbox", "IPA 透视", "ZIP 中央目录按需解压、Mach-O、内嵌权限、体积排行。")
                         aboutRow("checkmark.seal", "证书核验", "描述文件解析、p12 离线验密、指纹配对。")
                         aboutRow("stethoscope", "崩溃诊断", ".ips / .crash 解析与中文判读。")
                         aboutRow("square.grid.2x2", "格式工坊", "Plist、JWT、编码、字体、图标、跳转、屏幕、震动。")
                         aboutRow("gauge", "设备探针", "真实可用内存、阶梯压测、CPU 与磁盘基准。")
+                        aboutRow("shield.lefthalf.filled", "插件安检", "离线拆 .deb：安装脚本、注入范围、动态库行为与文件落点，红黄绿评级。")
                     }
                     .inkCard()
 
