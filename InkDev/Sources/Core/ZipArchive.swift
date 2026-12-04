@@ -97,7 +97,15 @@ enum Inflater {
         let destination = UnsafeMutablePointer<UInt8>.allocate(capacity: bufferSize)
         defer { destination.deallocate() }
 
-        var stream = compression_stream(dst_ptr: nil, dst_size: 0, src_ptr: nil, src_size: 0, state: nil)
+        // 导入的 C 结构体没有零参数初始化器，指针字段又是非可选的：
+        // 先用 1 字节占位指针建结构体，随后立刻换成真正的输入/输出缓冲。
+        let placeholder = UnsafeMutablePointer<UInt8>.allocate(capacity: 1)
+        defer { placeholder.deallocate() }
+        var stream = compression_stream(dst_ptr: placeholder,
+                                        dst_size: 0,
+                                        src_ptr: UnsafePointer(placeholder),
+                                        src_size: 0,
+                                        state: nil)
         let initStatus = compression_stream_init(&stream, COMPRESSION_STREAM_DECODE, COMPRESSION_ZLIB)
         guard initStatus != COMPRESSION_STATUS_ERROR else { return (Data(), false) }
         defer { compression_stream_destroy(&stream) }
