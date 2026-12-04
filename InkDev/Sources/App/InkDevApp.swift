@@ -193,7 +193,7 @@ struct AboutView: View {
                         Spacer(minLength: 0)
                     }
 
-                    InkNotice(level: .success, text: "完全离线：App 内没有 URLSession、没有任何网络请求，也不引入第三方库。你的 .ipa、证书、崩溃日志都只在本机解析。")
+                    InkNotice(level: .success, text: "完全离线：App 内没有任何网络请求代码，也不引入第三方库。你的 .ipa、证书、崩溃日志都只在本机解析。")
 
                     VStack(alignment: .leading, spacing: 8) {
                         InkSectionTitle(title: "五个模块")
