@@ -35,7 +35,7 @@ struct IPADiffReport {
     let appRows: [IPADiffRow]
     let frameworkRows: [IPADiffRow]
     let entitlementRows: [IPADiffRow]
-    let signatureRows: [IPADiffRow]
+    var signatureRows: [IPADiffRow]
     let binaryRows: [IPADiffRow]
     let fileRows: [IPADiffFileRow]
     let addedFileCount: Int
@@ -101,8 +101,53 @@ enum IPADiffer {
         }
         let leftFiles = fileMap(url: leftURL)
         let rightFiles = fileMap(url: rightURL)
-        let report = compare(left: left, right: right, leftFiles: leftFiles, rightFiles: rightFiles)
+        var report = compare(left: left, right: right, leftFiles: leftFiles, rightFiles: rightFiles)
+
+        // 6. 内嵌描述文件里的签名证书对比（需要原始包，纯数据对比不做这一项）
+        if let leftSigning = signingMaterial(url: leftURL), let rightSigning = signingMaterial(url: rightURL) {
+            report.signatureRows.append(row("签名证书", leftSigning.certName, rightSigning.certName))
+            report.signatureRows.append(IPADiffRow(label: "证书 SHA-1",
+                                                   left: leftSigning.certFingerprint,
+                                                   right: rightSigning.certFingerprint,
+                                                   change: leftSigning.certFingerprint == rightSigning.certFingerprint ? .same : .changed))
+            report.signatureRows.append(IPADiffRow(label: "证书到期",
+                                                   left: leftSigning.certExpiry,
+                                                   right: rightSigning.certExpiry,
+                                                   change: leftSigning.certExpiry == rightSigning.certExpiry ? .same : .changed))
+        }
         return (report, nil)
+    }
+
+    struct SigningMaterial {
+        let profileName: String
+        let certName: String
+        let certFingerprint: String
+        let certExpiry: String
+    }
+
+    /// 从 IPA 内嵌描述文件里取签名证书信息（离线）
+    static func signingMaterial(url: URL) -> SigningMaterial? {
+        guard let data = FileStore.data(url), let archive = ZipArchive(data: data) else { return nil }
+        let entry = archive.entries.first { $0.name.hasPrefix("Payload/") && $0.name.hasSuffix(".app/embedded.mobileprovision") }
+        guard let entry = entry, let profileData = archive.extract(entry),
+              let profile = ProvisioningParser.parse(data: profileData, fileName: "embedded.mobileprovision") else { return nil }
+        guard let cert = profile.certificates.first else {
+            return SigningMaterial(profileName: profile.name, certName: "描述文件内没有证书",
+                                   certFingerprint: "—", certExpiry: "—")
+        }
+        let expiry: String
+        if let date = cert.notAfter {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "zh_CN")
+            formatter.dateFormat = "yyyy-MM-dd"
+            expiry = formatter.string(from: date) + (cert.isExpired ? "（已过期）" : "")
+        } else {
+            expiry = "—"
+        }
+        return SigningMaterial(profileName: profile.name,
+                               certName: cert.shortName,
+                               certFingerprint: String(cert.sha1.prefix(20)),
+                               certExpiry: expiry)
     }
 
     static func fileMap(url: URL) -> [String: Int] {
