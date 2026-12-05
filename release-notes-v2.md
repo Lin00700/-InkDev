@@ -1,8 +1,8 @@
 未签名 IPA：墨匠 InkDev v2.0 · iOS 本机开发者实验室（iOS 16+，arm64，纯 SwiftUI，简体中文，水墨风）。
 
-版本：2.0.0 (build 8)
-SHA-256：2773da8fd839e7e272c27ba6dff216cec28289ea114fee4b8eff733bfb8a0985
-大小：6,078,012 字节（约 5.80 MB）
+版本：2.0.0 (build 10)
+SHA-256：f0fc250cb302403928864cd6708da728a1eae3bafd8a776d8173dcec9a45b224
+大小：6,080,118 字节（约 5.80 MB）
 
 六大模块 · 11 项专业能力：
 · 透视：单包 / IPA 深度安全扫描 / Mach-O 高级分析 / 双包对比

@@ -47,7 +47,7 @@ CI：`.github/workflows/build.yml`（`runs-on: macos-15-intel`），出 `InkDev-
 
 ## 核心引擎测试（Linux Swift）
 
-`Tests/main.swift` 覆盖 SHA-256、ZIP 读写往返、字符串与地址提取、权限审计、Mach-O 解析、双包对比、签名匹配、配置转换、报告 HTML、dSYM 符号化、文件树与重复检测、崩溃分类，共 94 项断言；`Tests/run-tests.sh` 用 Linux Swift 6.0.3 编译运行。
+`Tests/main.swift` 覆盖 SHA-256、ZIP 读写往返、字符串与地址提取、权限审计、Mach-O 解析、双包对比、签名匹配、配置转换、报告 HTML、dSYM 符号化、文件树与重复检测、崩溃分类，共 109 项断言；`Tests/run-tests.sh` 用 Linux Swift 6.0.3 编译运行。
 
 ## 资源生成
 

@@ -68,12 +68,13 @@ enum AIKeychain {
         ]
         let status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
         if status == errSecSuccess { return true }
-        if status == errSecItemNotFound {
-            var newQuery = query
-            newQuery.merge(attributes) { _, new in new }
-            return SecItemAdd(newQuery as CFDictionary, nil) == errSecSuccess
+        if status != errSecItemNotFound {
+            // 某些属性（如可访问性）不允许直接更新：删掉旧条目再写入
+            SecItemDelete(query as CFDictionary)
         }
-        return false
+        var newQuery = query
+        newQuery.merge(attributes) { _, new in new }
+        return SecItemAdd(newQuery as CFDictionary, nil) == errSecSuccess
     }
 
     static func load() -> String? {

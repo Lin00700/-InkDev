@@ -272,13 +272,15 @@ enum SecurityScanner {
 
         // 1. 收集二进制字符串：主 App + 扩展 + 体积较大的框架，最多 8 个，单文件最多 48 MB
         var binariesScanned = 0
+        var stringBudget = 400_000
         let candidates = analysis.binaries.sorted { $0.size > $1.size }.prefix(8)
         for binary in candidates {
-            guard binariesScanned < 8 else { break }
+            guard binariesScanned < 8, stringBudget > 0 else { break }
             guard let entry = archive.entry(named: binary.path),
                   let data = archive.extract(entry) else { continue }
             let limited = data.count > 48 * 1024 * 1024 ? Data(data.prefix(48 * 1024 * 1024)) : data
-            let extracted = extractStrings(from: limited, minimumLength: 5, limit: 160_000)
+            let extracted = extractStrings(from: limited, minimumLength: 5, limit: min(80_000, stringBudget))
+            stringBudget -= extracted.count
             if !extracted.isEmpty {
                 corpus.append((location: shortLocation(binary.path), strings: extracted))
             }
@@ -504,8 +506,11 @@ enum SecurityScanner {
 
         for bucket in corpus {
             for string in bucket.strings {
+                let lower = string.lowercased()
+                let maybeURL = lower.contains("http")
+                let maybeIP = string.contains(".") && string.contains(where: { $0.isNumber })
                 let range = NSRange(string.startIndex..<string.endIndex, in: string)
-                if let regex = urlPattern {
+                if maybeURL, let regex = urlPattern {
                     regex.enumerateMatches(in: string, options: [], range: range) { match, _, _ in
                         guard let match = match, let r = Range(match.range, in: string) else { return }
                         let url = String(string[r])
@@ -516,7 +521,7 @@ enum SecurityScanner {
                         }
                     }
                 }
-                if let regex = ipPattern {
+                if maybeIP, let regex = ipPattern {
                     regex.enumerateMatches(in: string, options: [], range: range) { match, _, _ in
                         guard let match = match, let r = Range(match.range, in: string) else { return }
                         let ip = String(string[r])
@@ -524,7 +529,7 @@ enum SecurityScanner {
                         if ipSet.insert(ip).inserted { result.ips.append(ip) }
                     }
                 }
-                if let regex = domainPattern, string.count <= 200 {
+                if maybeIP, let regex = domainPattern, string.count <= 200 {
                     regex.enumerateMatches(in: string, options: [], range: range) { match, _, _ in
                         guard let match = match, let r = Range(match.range, in: string) else { return }
                         let domain = String(string[r]).lowercased()
