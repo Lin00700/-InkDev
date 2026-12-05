@@ -49,12 +49,12 @@ final class ConfigStudioModel: ObservableObject {
         } else {
             validationIssues = []
         }
-        guard document != nil else { return }
+        guard let current = document else { return }
         let object: Any = result.dict
-        document = ConfigDocument(fileName: document?.fileName ?? "config",
-                                  sourceFormat: format,
+        document = ConfigDocument(fileName: current.fileName,
+                                  sourceFormat: current.sourceFormat,
                                   object: object,
-                                  fileSize: document?.fileSize ?? 0)
+                                  fileSize: current.fileSize)
         statusMessage = "修改已应用到当前文档，导出才会写文件。"
         validate()
     }

@@ -159,7 +159,7 @@ struct IPADiffView: View {
     // MARK: 报告
 
     private func reportBody(_ report: IPADiffReport) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 SealStamp(text: "差", size: 36)
                 VStack(alignment: .leading, spacing: 3) {
