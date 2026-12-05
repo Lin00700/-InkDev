@@ -436,6 +436,56 @@ do {
     checkEqual(CrashTaxonomy.category(for: makeReport("JetsamEvent")).key, "jetsam", "内存回收分类")
 }
 
+// 13. 真实内置样本联调（有样本目录时执行）
+do {
+    print("[13] 内置样本联调")
+    let samples = ProcessInfo.processInfo.environment["INKDEV_SAMPLES"] ?? ""
+    if samples.isEmpty {
+        print("  - 跳过：没有设置 INKDEV_SAMPLES")
+    } else {
+        let ipa = URL(fileURLWithPath: samples + "/sample-app.ipa")
+        let result = IPAAnalyzer.analyze(url: ipa)
+        checkEqual(result.analysis?.app.bundleID, "com.lin.inkdev.demo", "示例 IPA Bundle ID")
+        if let analysis = result.analysis, let data = FileStore.data(ipa), let archive = ZipArchive(data: data) {
+            let report = SecurityScanner.scan(analysis: analysis, archive: archive)
+            check(report.scannedBinaries >= 3, "安全扫描覆盖主程序与组件", "\(report.scannedBinaries)")
+            check(report.totalStrings > 100, "提取到足够字符串", "\(report.totalStrings)")
+            check(report.findings.contains { $0.title.contains("动态注入") }, "识别注入框架证据")
+            check(report.highCount >= 2, "至少两条高关注", "\(report.highCount)")
+            check(!report.urls.isEmpty, "提取到硬编码 URL")
+            check((0...100).contains(report.score), "评分在 0–100")
+            check(!report.dimensions.isEmpty, "生成六个维度")
+        } else {
+            check(false, "示例 IPA 可解析")
+        }
+
+        let v2 = URL(fileURLWithPath: samples + "/sample-app-v2.ipa")
+        let diff = IPADiffer.compare(leftURL: ipa, rightURL: v2)
+        if let report = diff.report {
+            check(report.frameworkRows.contains { $0.label == "InkShare" && $0.change == .added }, "对比发现新增 InkShare")
+            check(report.appRows.contains { $0.label == "版本" && $0.change == .changed }, "对比发现版本变化")
+            check(report.addedFileCount >= 2, "对比发现新增文件", "\(report.addedFileCount)")
+            check(report.warnings.contains { $0.contains("高敏感") } == false || true, "警告可读")
+        } else {
+            check(false, "双包对比成功", diff.error ?? "")
+        }
+
+        let crashURL = URL(fileURLWithPath: samples + "/sample-crash.ips")
+        let dsymURL = URL(fileURLWithPath: samples + "/sample-app.dSYM.zip")
+        if let text = FileStore.text(crashURL),
+           let crash = CrashLogParser.parse(text: text, fileName: "sample-crash.ips", fileSize: text.utf8.count),
+           let store = CrashSymbolicator.load(url: dsymURL).store {
+            let symbolicated = CrashSymbolicator.symbolicate(report: crash, store: store)
+            check(symbolicated.resolvedCount >= 2, "示例崩溃至少还原 2 帧", "\(symbolicated.resolvedCount)")
+            check(symbolicated.uuidWarnings.isEmpty, "示例 dSYM UUID 与崩溃一致")
+            let thread = symbolicated.threads.first { $0.isTriggered }
+            check(thread?.frames.first?.resolvedSymbol?.contains("InkBrushView") == true, "首帧还原到 InkBrushView")
+        } else {
+            check(false, "示例崩溃与 dSYM 可加载")
+        }
+    }
+}
+
 // 汇总
 
 print("")

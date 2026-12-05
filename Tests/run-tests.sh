@@ -85,4 +85,4 @@ clang -B/workspace/toolchain/crt -pie -o test-run ./*.o \
   -lm -lpthread -lutil -ldl -rpath "$TOOLCHAIN/usr/lib/swift/linux"
 
 echo "== 运行 =="
-LD_LIBRARY_PATH="$TOOLCHAIN/usr/lib/swift/linux" ./test-run
+INKDEV_SAMPLES="$ROOT/InkDev/Resources/SampleAssets" LD_LIBRARY_PATH="$TOOLCHAIN/usr/lib/swift/linux" ./test-run
