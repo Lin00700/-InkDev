@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - 主页面
 
-struct ProbeModuleView: View {
+struct ProbeMonitorView: View {
     @StateObject private var probe = MemoryProbe()
     @State private var snapshot: DeviceSnapshot?
     @State private var results: [BenchmarkResult] = []

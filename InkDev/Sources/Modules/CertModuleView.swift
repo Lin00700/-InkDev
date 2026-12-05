@@ -112,7 +112,7 @@ final class CertViewModel: ObservableObject {
 
 // MARK: - 主页面
 
-struct CertModuleView: View {
+struct CertSingleView: View {
     @StateObject private var model = CertViewModel()
     @State private var udidQuery = ""
     @State private var showRawProfile = false

@@ -51,6 +51,7 @@ enum InkModule: String, CaseIterable, Identifiable {
 
 struct RootView: View {
     @State private var selected: InkModule = .ipa
+    @State private var crashSegment = 0
     @State private var showGlossary = false
     @State private var showAbout = false
     @StateObject private var router = InkImportRouter.shared
@@ -73,7 +74,7 @@ struct RootView: View {
                     CertModuleView()
                         .opacity(selected == .cert ? 1.0 : 0)
                         .allowsHitTesting(selected == .cert)
-                    CrashModuleView()
+                    CrashModuleView(segment: $crashSegment)
                         .opacity(selected == .crash ? 1.0 : 0)
                         .allowsHitTesting(selected == .crash)
                     FormatModuleView()
@@ -99,6 +100,13 @@ struct RootView: View {
         }
         .onOpenURL { url in
             router.accept(url: url)
+        }
+        .onReceive(AIInbox.shared.$pending) { payload in
+            guard payload != nil else { return }
+            withAnimation(.easeInOut(duration: 0.18)) {
+                crashSegment = 1
+                selected = .crash
+            }
         }
         .onReceive(router.$pending) { request in
             guard let request = request else { return }
@@ -216,29 +224,29 @@ struct AboutView: View {
                             Text("墨匠 InkDev")
                                 .font(InkFont.title(22))
                                 .foregroundColor(InkColor.ink)
-                            Text("版本 1.0.0 · iOS 16+")
+                            Text("版本 2.0.0 · iOS 16+")
                                 .font(InkFont.body(11))
                                 .foregroundColor(InkColor.inkFaint)
                         }
                         Spacer(minLength: 0)
                     }
 
-                    InkNotice(level: .success, text: "完全离线：App 内没有任何网络请求代码，也不引入第三方库。你的 .ipa、证书、崩溃日志都只在本机解析。")
+                    InkNotice(level: .success, text: "默认离线：.ipa、.deb、证书、崩溃日志、SQLite、dSYM 都只在本机解析，绝不上传。只有 AI 对话、网络诊断、API 调试在你主动点按时联网。")
 
                     VStack(alignment: .leading, spacing: 8) {
-                        InkSectionTitle(title: "六个模块")
-                        aboutRow("shippingbox", "IPA 透视", "ZIP 中央目录按需解压、Mach-O、内嵌权限、体积排行。")
-                        aboutRow("checkmark.seal", "证书核验", "描述文件解析、p12 离线验密、指纹配对。")
-                        aboutRow("stethoscope", "崩溃诊断", ".ips / .crash 解析与中文判读。")
-                        aboutRow("square.grid.2x2", "格式工坊", "Plist、JWT、编码、字体、图标、跳转、屏幕、震动。")
-                        aboutRow("gauge", "设备探针", "真实可用内存、阶梯压测、CPU 与磁盘基准。")
-                        aboutRow("shield.lefthalf.filled", "插件安检", "离线拆 .deb：安装脚本、注入范围、动态库行为与文件落点，红黄绿评级。")
+                        InkSectionTitle(title: "六个模块 · 11 项专业能力")
+                        aboutRow("shippingbox", "透视", "单包、深度安全扫描、Mach-O 高级分析、双包对比。")
+                        aboutRow("checkmark.seal", "验签", "单份验签、多份签名与描述文件并排对比、UDID 授权。")
+                        aboutRow("stethoscope", "诊断", "批量崩溃、dSYM 符号化、中文报告、AI 技术诊断。")
+                        aboutRow("square.grid.2x2", "工坊", "配置编辑、SQLite 浏览器、IPA·DEB 文件管理。")
+                        aboutRow("gauge", "探针", "系统监控与压测、网络与 DNS、API 调试实验室。")
+                        aboutRow("shield.lefthalf.filled", "安检", "六维 DEB 行为矩阵、报告中心（HTML / JSON / PDF）。")
                     }
                     .inkCard()
 
                     VStack(alignment: .leading, spacing: 8) {
-                        InkSectionTitle(title: "为什么没有网络")
-                        Text("这类工具最怕把用户的证书、App 包、崩溃日志传出去。所以从设计上就不写网络层：没有服务器，没有账号，没有统计，断网和联网时表现完全一样。")
+                        InkSectionTitle(title: "联网边界")
+                        Text("这类工具最怕把用户的证书、App 包、崩溃日志传出去。所以离线解析层里没有任何网络代码：没有服务器，没有账号，没有统计。只有 AI 对话、网络诊断、API 调试三个工具会在你主动点按时发请求，Key 只存在本机钥匙串。")
                             .font(InkFont.body(11.5))
                             .foregroundColor(InkColor.inkSoft)
                             .lineSpacing(2)

@@ -42,7 +42,7 @@ final class InkImportRouter: ObservableObject {
         guard let kind = FileKind.kind(forExtension: ext) else {
             lastAccept = (name, now)
             let display = ext.isEmpty ? "没有后缀的文件" : ".\(ext) 文件"
-            message = "墨匠还不认识\(display)。能导入的是：.ipa、.deb、.mobileprovision、.p12、.ips / .crash、.plist、.ttf / .otf / .ttc。"
+            message = "墨匠还不认识\(display)。能导入的是：.ipa、.deb、.mobileprovision、.p12、.ips / .crash、.dSYM.zip、.sqlite / .db、.plist / .json、.ttf / .otf / .ttc。"
             return
         }
 

@@ -1,24 +1,36 @@
-# 墨匠 InkDev
+# 墨匠 InkDev v2.0
 
-iPhone 上的开发者离线百宝箱：拆 IPA、验证书、读崩溃、转格式、测内存、查越狱插件。
-水墨宣纸界面，全简体中文，**完全离线**——源码里没有任何 `URLSession` / 网络请求，也不引入第三方库，只用 Apple 原生框架。
+iPhone 上的 **iOS 本机开发者实验室**：拆 IPA、查安全、析 Mach-O、对双包、验签名、读崩溃、符号化 dSYM、编辑配置、查 SQLite、管文件、看系统、测网络、调 API、安检插件、归档报告。
 
-## 六个模块
+水墨宣纸界面，全简体中文，**零第三方依赖**，只使用 Apple 原生框架。
 
-| 模块 | 能力 |
-| --- | --- |
-| **① IPA 与 Mach-O 透视镜** | 纯 Swift 解析 ZIP 中央目录并按需解压；读取 `Info.plist`（二进制 / XML）、`PlugIns/*.appex`；解析 Mach-O 64 头：架构、`LC_LOAD_DYLIB`、`LC_BUILD_VERSION`、`LC_ENCRYPTION_INFO_64`（cryptid）、`LC_CODE_SIGNATURE` 内嵌 Entitlements 原文；体积排行。 |
-| **② 证书与描述文件核验台** | `.mobileprovision` 提取内嵌 XML（Team、证书、到期倒计时、UDID 搜索）；`.p12` 用 `SecPKCS12Import` 离线验密，读 SHA-1 / SHA-256 与到期；自动比对两者证书指纹。 |
-| **③ 崩溃离线诊断** | 解析新版 JSON 分段 `.ips` 与传统 `.crash`，提取进程、系统、异常类型/原因、崩溃线程调用栈、加载镜像，并给出中文排错方向。 |
-| **④ 格式工坊 & 真机实验室** | 二进制 plist / XML / JSON 互转导出；JWT 本地拆解；Base64 / URL / Hex / SHA-256 / UUID；URL Scheme 拉起测试与历史；字体导入渲染与 PostScript 名；SF Symbols 搜索复制；屏幕像素/比例/安全区；CoreHaptics 震动波形实测。 |
-| **⑤ Jetsam 内存 & 性能探针** | `os_proc_available_memory()` 与 `mach_task_basic_info` 实时读数；阶梯式内存压测与一键释放；CPU / 沙盒磁盘基准；`utsname` 精确机型、热状态、运行时长、可用存储。 |
-| **⑥ 插件安检（.deb）** | 纯 Swift 拆 `ar` + `tar`（gz 自带 DEFLATE、xz 走系统 LZMA、旧式 lzma 手写解码）；读 `control` 判 Rootful / Rootless / Roothide；逐行扫 `preinst/postinst/prerm/postrm` 的高危命令；解析 `Filter plist` 的注入对象（SpringBoard、UIKit、银行与社交 App）；复用 Mach-O 解析器查钥匙串 / 剪贴板 / 起进程 / 硬编码 IP；列出 LaunchDaemons、`/usr/bin`、`/System` 等敏感落点，给出红 / 黄 / 绿评级与中文解释。 |
+## 六个模块 · 11 项专业能力
 
-## 会教人的设计
+| 模块 | 分段 | 能力 |
+| --- | --- | --- |
+| **① 透视** | 单包 / 安全扫描 / Mach-O / 双包对比 | 单包解析；IPA 深度安全扫描（敏感 API、硬编码 URL/IP、异常 Entitlements、注入与反调试痕迹，证据 + 置信度 + 上下文分级）；Mach-O 高级分析（完整 Load Commands、nlist64 导入/导出符号、节区、ARM64 指令构成、依赖树）；双包版本对比（Bundle/版本、Framework、权限、文件增删与体积、签名与 UUID）。 |
+| **② 验签** | 单份验签 / 多份对比 | 描述文件与 p12 解析、证书倒计时、Bundle ID 匹配、UDID 授权检查；多份签名材料并排对比。 |
+| **③ 诊断** | 崩溃解析 / AI 助手 | 批量导入 `.ips` / `.crash`、异常分类、完整线程栈、本地 dSYM 符号化（LC_SYMTAB 地址映射、UUID 校验）、中文诊断报告；AI 技术诊断助手（OpenAI 兼容接口，Key 存 Keychain）。 |
+| **④ 工坊** | 配置编辑 / SQLite / 文件管理 | Plist（XML/二进制）↔ JSON ↔ XML、可视化键值编辑、Entitlements 对比、URL Scheme 校验、批量替换；SQLite 只读浏览（表/索引/分页/只读 SQL/CSV·JSON 导出）；IPA·DEB 文件管理（多容器、目录树、体积排行、SHA-256、重复检测、单文件与整包导出）。 |
+| **⑤ 探针** | 系统监控 / 网络·DNS / API 实验室 | CPU（整机 + 每核 + 本进程）、内存、电池、热状态、存储、压测与历史；DNS A/AAAA/CNAME/TXT/MX/NS、IPv4/IPv6、HTTP 状态、TLS 证书链、TCP 延迟与丢包；GET/POST/PUT/DELETE、Header、JSON 体、耗时、历史回放。 |
+| **⑥ 安检** | DEB 安检 / 报告中心 | 六维行为矩阵（系统文件修改 / 网络下载 / 开机自启 / SpringBoard / 可疑动态库 / 剪贴板与敏感数据）与置信度；报告归档与 HTML / JSON / PDF 导出。 |
 
-- 每个模块顶部有 **3 步操作指引**（去哪里找 `.ips`、`.p12`、`.ipa`）。
-- 每个模块内置 **加载示例样本**：一份真实结构的示例 IPA（含 appex、Framework、Mach-O、Entitlements、描述文件）、一对真实匹配的 `.p12` + `.mobileprovision`（密码 `inkdev`）、一份 `EXC_BAD_ACCESS` 的 `.ips`、一个带高危 `postinst` 与 SpringBoard 注入的 `sample-tweak.deb`。
-- 出现 `cryptid`、`get-task-allow`、`LC_LOAD_DYLIB`、`Jetsam`、`0x8badf00d`、`SafeArea`、`Rootful / Rootless`、`Filter plist`、`postinst` 等术语时，旁边都有可点开的 **白话卡**：这是什么 / 有什么用 / 自签或开发要注意什么。
+## 隐私与联网边界
+
+- **IPA / DEB / 证书 / 描述文件 / 崩溃日志 / SQLite / dSYM：100% 本机解析**，绝不上传原始文件或二进制。
+- **默认离线**：App 启动与所有解析模块零网络请求。
+- 只有三处在用户**主动点按**后才联网：AI 对话（测试 / 发送）、网络与 DNS 诊断（查询 / 测试）、API 实验室（发送）。
+- API Key 存在本机钥匙串，界面只显示前后四位；p12 密码只在内存中使用。
+- CI 有静态守卫：联网代码只允许出现在 `AIDiagnosis.swift`、`NetworkDiagnostics.swift`、`APILab.swift`。
+
+## 内置示例
+
+- 示例 IPA（含 appex / Framework / Mach-O / Entitlements / 描述文件）与 v2 对比包。
+- 匹配 UUID 的示例 dSYM（可对示例崩溃做符号化）。
+- 三份不同异常的 `.ips`（野指针 / SIGABRT / 看门狗）。
+- `.p12` + `.mobileprovision`（密码 `inkdev`）。
+- 高危 `postinst` + SpringBoard 注入的 `sample-tweak.deb`。
+- 3 张表、带索引与中文数据的 `sample.sqlite`。
 
 ## 构建
 
@@ -33,14 +45,19 @@ xcodebuild -project InkDev.xcodeproj -scheme InkDev \
 
 CI：`.github/workflows/build.yml`（`runs-on: macos-15-intel`），出 `InkDev-unsigned.ipa` 并发 Release。
 
-## 生成资源
+## 核心引擎测试（Linux Swift）
+
+`Tests/main.swift` 覆盖 SHA-256、ZIP 读写往返、字符串与地址提取、权限审计、Mach-O 解析、双包对比、签名匹配、配置转换、报告 HTML、dSYM 符号化、文件树与重复检测、崩溃分类，共 94 项断言；`Tests/run-tests.sh` 用 Linux Swift 6.0.3 编译运行。
+
+## 资源生成
 
 - `Tools/make_icon.py`：1024×1024 水墨圆相 + 朱砂印章图标。
-- `Tools/make_samples.py`：用标准库与 `openssl` 生成内置示例（不需要联网）。
-- `Tools/make_sample_deb.py`：手工拼 ar + tar.gz / tar.xz / tar.lzma，生成示例 `sample-tweak.deb` 与测试用 fixture（含一份干净包）。
+- `Tools/make_samples.py`：生成 IPA / 证书 / 描述文件 / 崩溃示例。
+- `Tools/make_sample_deb.py`：手工拼 ar + tar.gz / xz / lzma 的 DEB 示例。
+- `Tools/make_v2_samples.py`：生成 v2 IPA、匹配 dSYM、批量崩溃与 SQLite 示例。
 
 ## 说明
 
-- Bundle ID：`com.lin.inkdev`，App 名称：墨匠，最低 iOS 16.0，arm64。
+- Bundle ID：`com.lin.inkdev`，App 名称：墨匠，最低 iOS 16.0，arm64，版本 2.0.0。
 - 自签安装前先删除手机上的旧版本。
-- 本工具不联网、不上传，证书密码只在内存中使用，不保存。
+- 工具不建立账号、不上传统计；联网只发生在上述三处用户主动操作。

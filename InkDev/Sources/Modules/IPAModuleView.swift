@@ -24,6 +24,8 @@ final class IPAViewModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var isBusy = false
     @Published var statusText = ""
+    @Published var currentURL: URL?
+    @Published var archive: ZipArchive?
 
     func load(url: URL) {
         isBusy = true
@@ -31,10 +33,14 @@ final class IPAViewModel: ObservableObject {
         statusText = "正在解包并解析，文件较大时需要几秒…"
         DispatchQueue.global(qos: .userInitiated).async {
             let result = IPAAnalyzer.analyze(url: url)
+            let data = FileStore.data(url)
+            let archive = data.flatMap { ZipArchive(data: $0) }
             DispatchQueue.main.async {
                 self.isBusy = false
                 if let analysis = result.analysis {
                     self.analysis = analysis
+                    self.currentURL = url
+                    self.archive = archive
                     self.statusText = ""
                 } else {
                     self.analysis = nil
@@ -57,13 +63,15 @@ final class IPAViewModel: ObservableObject {
         analysis = nil
         errorMessage = nil
         statusText = ""
+        currentURL = nil
+        archive = nil
     }
 }
 
 // MARK: - 主页面
 
-struct IPAModuleView: View {
-    @StateObject private var model = IPAViewModel()
+struct IPASingleView: View {
+    @ObservedObject var model: IPAViewModel
     @State private var selectedBinary = 0
     @State private var showRawPlist = false
     @State private var selectedExtension: IPAExtensionInfo?

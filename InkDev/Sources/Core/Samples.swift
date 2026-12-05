@@ -30,6 +30,15 @@ enum SampleLibrary {
     static var crash: URL? { url("sample-crash.ips") }
     static var deb: URL? { url("sample-tweak.deb") }
     static var profilePlist: URL? { url("sample-profile.plist") }
+    static var ipaV2: URL? { url("sample-app-v2.ipa") }
+    static var dsym: URL? { url("sample-app.dSYM.zip") }
+    static var sqlite: URL? { url("sample.sqlite") }
+
+    /// 三份不同异常的示例崩溃，用来演示批量分类
+    static var crashBatch: [URL] {
+        let names = ["sample-crash.ips", "sample-crash-abort.ips", "sample-crash-watchdog.ips"]
+        return names.compactMap { url($0) }
+    }
 
     static var sampleP12Password: String { "inkdev" }
 

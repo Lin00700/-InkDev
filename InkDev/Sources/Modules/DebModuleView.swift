@@ -72,7 +72,7 @@ final class DebViewModel: ObservableObject {
 
 // MARK: - 主页面
 
-struct DebModuleView: View {
+struct DebScanView: View {
     @StateObject private var model = DebViewModel()
     @State private var showAllFindings = false
     @State private var sensitiveOnly = false
@@ -178,6 +178,8 @@ struct DebModuleView: View {
     private func resultBody(_ result: DebScanResult) -> some View {
         DebOverviewCard(result: result)
         DebRatingCard(result: result)
+        DebBehaviorCard(matrix: DebBehaviorAnalyzer.analyze(result))
+        DebActionsCard(result: result)
         DebFindingsCard(result: result, showAll: $showAllFindings)
         DebControlCard(result: result)
 
@@ -916,5 +918,139 @@ struct DebLearnCard: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - 六维行为矩阵
+
+struct DebBehaviorCard: View {
+    let matrix: DebBehaviorMatrix
+    @State private var expandedKey: String?
+
+    var body: some View {
+        FoldCard(title: "六维行为矩阵", subtitle: matrix.overall.plainTitle) {
+            Text(matrix.headline)
+                .font(InkFont.body(10.5))
+                .foregroundColor(InkColor.inkSoft)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(matrix.dimensions) { dimension in
+                VStack(alignment: .leading, spacing: 5) {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.16)) {
+                            expandedKey = expandedKey == dimension.key ? nil : dimension.key
+                        }
+                    } label: {
+                        HStack(spacing: 7) {
+                            Image(systemName: dimension.icon)
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundColor(dimension.level.color)
+                                .frame(width: 18)
+                            Text(dimension.name)
+                                .font(InkFont.label(11.2))
+                                .foregroundColor(InkColor.ink)
+                            Spacer(minLength: 0)
+                            RiskPill(text: dimension.level.plainTitle, color: dimension.level.color)
+                            Text("\(dimension.confidence)%")
+                                .font(InkFont.mono(8.8))
+                                .foregroundColor(InkColor.inkFaint)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    GeometryReader { proxy in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(InkColor.lineFaint.opacity(0.5))
+                            Capsule().fill(dimension.level.color.opacity(0.6))
+                                .frame(width: max(2, proxy.size.width * CGFloat(dimension.confidence) / 100))
+                        }
+                    }
+                    .frame(height: 4)
+                    Text(dimension.summary)
+                        .font(InkFont.body(9.2))
+                        .foregroundColor(InkColor.inkFaint)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(expandedKey == dimension.key ? nil : 2)
+                    if expandedKey == dimension.key {
+                        ForEach(dimension.evidences) { evidence in
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(evidence.source)
+                                    .font(InkFont.mono(8))
+                                    .foregroundColor(InkColor.gold)
+                                    .lineLimit(1)
+                                Text(evidence.text)
+                                    .font(InkFont.mono(8.5))
+                                    .foregroundColor(InkColor.inkSoft)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .padding(6)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(RoundedRectangle(cornerRadius: 6).fill(InkColor.paperDeep.opacity(0.35)))
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+                InkDivider()
+            }
+            Text("置信度只表示证据是否直接（脚本逐字命中 > 路径匹配 > 关键词联想），不代表插件好坏。")
+                .font(InkFont.body(8.8))
+                .foregroundColor(InkColor.inkFaint)
+        }
+    }
+}
+
+// MARK: - 归档 / 导出 / AI
+
+struct DebActionsCard: View {
+    let result: DebScanResult
+    @State private var archived = false
+
+    var body: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                InkTapButton(title: archived ? "已归档" : "归档报告", icon: archived ? "checkmark" : "tray.and.arrow.down", filled: true) {
+                    guard !archived else { return }
+                    let matrix = DebBehaviorAnalyzer.analyze(result)
+                    let markdown = DebBehaviorAnalyzer.markdown(matrix: matrix, result: result)
+                    ReportCenter.save(kind: .deb,
+                                      title: "DEB 安检 · \(result.control.package)",
+                                      summary: "\(result.rating.title) · \(result.summary)",
+                                      markdown: markdown + "\n\n---\n" + debSummary(result),
+                                      sourceName: result.fileName)
+                    archived = true
+                }
+                InkTapButton(title: "导出 Markdown", icon: "square.and.arrow.up") {
+                    let matrix = DebBehaviorAnalyzer.analyze(result)
+                    _ = FileStore.writeExport(name: "DEB安检-\(result.control.package).md",
+                                              text: DebBehaviorAnalyzer.markdown(matrix: matrix, result: result))
+                }
+                Spacer(minLength: 0)
+            }
+            Button {
+                AIInbox.shared.send(title: "DEB 脚本 · \(result.control.package)",
+                                    prompt: AIPromptBuilder.debPrompt(result))
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "sparkles").font(.system(size: 11, weight: .semibold))
+                    Text("交给 AI 分析安装脚本").font(InkFont.label(11.5))
+                }
+                .foregroundColor(InkColor.gold)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 9)
+                .background(RoundedRectangle(cornerRadius: 9).fill(InkColor.gold.opacity(0.07))
+                    .overlay(RoundedRectangle(cornerRadius: 9).stroke(InkColor.gold.opacity(0.30), lineWidth: 0.8)))
+            }
+            .buttonStyle(.plain)
+        }
+        .inkCard()
+    }
+
+    private func debSummary(_ result: DebScanResult) -> String {
+        var lines: [String] = []
+        lines.append("## 包信息")
+        lines.append("- 包名：\(result.control.package)")
+        lines.append("- 版本：\(result.control.version)")
+        lines.append("- 架构：\(result.architecture.family)（\(result.architecture.raw)）")
+        lines.append("- 评级：\(result.rating.title)")
+        lines.append("- 文件数：\(result.regularFileCount) · 脚本：\(result.scripts.count) · 注入目标：\(result.injectionTargets.count)")
+        return lines.joined(separator: "\n")
     }
 }

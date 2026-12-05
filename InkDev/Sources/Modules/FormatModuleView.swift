@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - 格式工坊主页面
 
-struct FormatModuleView: View {
+struct FormatLegacyView: View {
     enum Tab: String, CaseIterable, Identifiable {
         case plist = "Plist"
         case jwt = "JWT"

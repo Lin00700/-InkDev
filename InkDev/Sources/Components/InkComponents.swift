@@ -341,6 +341,9 @@ enum FileKind: Hashable {
     case font
     case plist
     case deb
+    case dsym
+    case sqlite
+    case config
     case any
 
     var title: String {
@@ -352,6 +355,9 @@ enum FileKind: Hashable {
         case .font: return "选择 .ttf / .otf"
         case .plist: return "选择 .plist"
         case .deb: return "选择 .deb 文件"
+        case .dsym: return "选择 .dSYM.zip"
+        case .sqlite: return "选择 .sqlite / .db"
+        case .config: return "选择配置文件"
         case .any: return "选择文件"
         }
     }
@@ -371,6 +377,9 @@ enum FileKind: Hashable {
         case .font: return ["ttf", "otf", "ttc", "otc"]
         case .plist: return ["plist", "mobileconfig"]
         case .deb: return ["deb", "udeb"]
+        case .dsym: return ["dsym", "dwarf", "zip"]
+        case .sqlite: return ["sqlite", "sqlite3", "db", "db3"]
+        case .config: return ["plist", "json", "xml", "entitlements", "mobileconfig", "conf"]
         case .any: return []
         }
     }
@@ -384,6 +393,9 @@ enum FileKind: Hashable {
         case .font: return ".ttf / .otf 字体"
         case .plist: return ".plist 文件"
         case .deb: return ".deb 安装包"
+        case .dsym: return ".dSYM.zip 或 DWARF 文件"
+        case .sqlite: return ".sqlite / .db 数据库"
+        case .config: return ".plist / .json / .entitlements 配置"
         case .any: return "任意文件"
         }
     }
@@ -394,8 +406,8 @@ enum FileKind: Hashable {
         case .ipa: return .ipa
         case .deb: return .deb
         case .profile, .p12: return .cert
-        case .crash: return .crash
-        case .font, .plist: return .format
+        case .crash, .dsym: return .crash
+        case .font, .plist, .sqlite, .config: return .format
         case .any: return .ipa
         }
     }
@@ -404,7 +416,7 @@ enum FileKind: Hashable {
     static func kind(forExtension ext: String) -> FileKind? {
         let lower = ext.lowercased()
         guard !lower.isEmpty else { return nil }
-        let ordered: [FileKind] = [.deb, .profile, .p12, .crash, .font, .plist, .ipa]
+        let ordered: [FileKind] = [.deb, .profile, .p12, .dsym, .sqlite, .crash, .font, .plist, .config, .ipa]
         return ordered.first { $0.expectedExtensions.contains(lower) }
     }
 }
