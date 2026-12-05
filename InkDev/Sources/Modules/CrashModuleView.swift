@@ -110,6 +110,15 @@ struct CrashModuleView: View {
             .padding(.top, 8)
             .padding(.bottom, 26)
         }
+        .onAppear { consumeExternalImport() }
+        .onReceive(InkImportRouter.shared.$pending) { _ in consumeExternalImport() }
+    }
+
+    /// 从外部打开的 .ips / .crash
+    private func consumeExternalImport() {
+        guard let request = InkImportRouter.shared.pending, request.kind == .crash else { return }
+        InkImportRouter.shared.consume(request)
+        model.load(url: request.url)
     }
 
     private var intro: some View {

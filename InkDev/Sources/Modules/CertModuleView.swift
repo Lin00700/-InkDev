@@ -204,6 +204,24 @@ struct CertModuleView: View {
             .padding(.top, 8)
             .padding(.bottom, 26)
         }
+        .onAppear { consumeExternalImport() }
+        .onReceive(InkImportRouter.shared.$pending) { _ in consumeExternalImport() }
+    }
+
+    /// 从外部打开的描述文件 / .p12
+    private func consumeExternalImport() {
+        guard let request = InkImportRouter.shared.pending else { return }
+        switch request.kind {
+        case .profile:
+            InkImportRouter.shared.consume(request)
+            model.loadProfile(url: request.url)
+        case .p12:
+            InkImportRouter.shared.consume(request)
+            pendingP12URL = request.url
+            showPasswordField = true
+        default:
+            break
+        }
     }
 
     @State private var pendingP12URL: URL?

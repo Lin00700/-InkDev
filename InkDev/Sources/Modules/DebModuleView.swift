@@ -127,6 +127,15 @@ struct DebModuleView: View {
             .padding(.top, 8)
             .padding(.bottom, 26)
         }
+        .onAppear { consumeExternalImport() }
+        .onReceive(InkImportRouter.shared.$pending) { _ in consumeExternalImport() }
+    }
+
+    /// 从外部打开的 .deb
+    private func consumeExternalImport() {
+        guard let request = InkImportRouter.shared.pending, request.kind == .deb else { return }
+        InkImportRouter.shared.consume(request)
+        model.load(url: request.url)
     }
 
     // MARK: 未导入

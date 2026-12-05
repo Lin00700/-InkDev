@@ -55,6 +55,17 @@ struct FormatModuleView: View {
             .padding(.top, 8)
             .padding(.bottom, 26)
         }
+        .onReceive(InkImportRouter.shared.$pending) { request in
+            guard let request = request else { return }
+            switch request.kind {
+            case .plist:
+                if tab != .plist { tab = .plist }
+            case .font:
+                if tab != .font { tab = .font }
+            default:
+                break
+            }
+        }
     }
 
     private var tabBar: some View {
@@ -232,6 +243,15 @@ struct PlistToolView: View {
                 ActivityView(items: [url])
             }
         }
+        .onAppear { consumeExternalImport() }
+        .onReceive(InkImportRouter.shared.$pending) { _ in consumeExternalImport() }
+    }
+
+    /// 从外部打开的 .plist
+    private func consumeExternalImport() {
+        guard let request = InkImportRouter.shared.pending, request.kind == .plist else { return }
+        InkImportRouter.shared.consume(request)
+        load(url: request.url)
     }
 
     private func loadSample() {

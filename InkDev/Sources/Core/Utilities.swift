@@ -21,24 +21,77 @@ enum FileStore {
         return url
     }
 
-    /// 把用户选中的文件复制到临时目录，得到稳定可反复读取的副本
-    static func stage(_ url: URL) -> URL? {
+    struct StageFailure: Error {
+        let message: String
+    }
+
+    /// 把用户选中的文件复制到临时目录，得到稳定可反复读取的副本。
+    ///
+    /// `asCopy: true` 的选择器一般给的就是沙盒里的副本；但经 iCloud、第三方文件
+    /// 提供者或其他 App 容器进来时，仍可能碰上安全作用域与协调读的限制，所以依次尝试：
+    /// 直拷 → 安全作用域（调用前已开启）→ NSFileCoordinator → 整读整写。
+    static func stageFile(at url: URL) -> Result<URL, StageFailure> {
         let fm = FileManager.default
         let name = url.lastPathComponent.isEmpty ? "import.dat" : url.lastPathComponent
         let stamp = String(Int(Date().timeIntervalSince1970 * 1000) % 100000)
         let dest = importsDirectory.appendingPathComponent(stamp + "-" + name)
+
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+
+        if fm.fileExists(atPath: dest.path) { try? fm.removeItem(at: dest) }
+
+        // 1. 直拷
         do {
-            if fm.fileExists(atPath: dest.path) { try fm.removeItem(at: dest) }
             try fm.copyItem(at: url, to: dest)
-            return dest
+            return .success(dest)
         } catch {
-            // 复制失败（如安全作用域限制）时退回直接读取
-            if let data = try? Data(contentsOf: url) {
-                try? data.write(to: dest)
-                return dest
+            // 2. 文件协调器：iCloud / 其他 App 容器里的文件要先协调读取
+            var coordinatedURL: URL?
+            var coordinationError: NSError?
+            NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordinationError) { readURL in
+                if fm.fileExists(atPath: dest.path) { try? fm.removeItem(at: dest) }
+                do {
+                    try fm.copyItem(at: readURL, to: dest)
+                    coordinatedURL = dest
+                } catch {
+                    if let data = try? Data(contentsOf: readURL, options: [.mappedIfSafe]) {
+                        do {
+                            try data.write(to: dest, options: [.atomic])
+                            coordinatedURL = dest
+                        } catch {
+                            coordinatedURL = nil
+                        }
+                    }
+                }
             }
-            return nil
+            if let coordinatedURL = coordinatedURL {
+                return .success(coordinatedURL)
+            }
+
+            // 3. 整读整写兜底
+            if let data = try? Data(contentsOf: url, options: [.mappedIfSafe]) {
+                do {
+                    try data.write(to: dest, options: [.atomic])
+                    return .success(dest)
+                } catch {
+                    // 落到下面的报错
+                }
+            }
+
+            let reason: String
+            if let coordinationError = coordinationError {
+                reason = coordinationError.localizedDescription
+            } else {
+                reason = (error as NSError).localizedDescription
+            }
+            return .failure(StageFailure(message: "没能把「\(name)」复制进墨匠的临时目录：\(reason)。如果是 iCloud 里的文件，先在「文件」App 里下载到本机再导入。"))
         }
+    }
+
+    /// 旧调用方式，失败时返回 nil
+    static func stage(_ url: URL) -> URL? {
+        return try? stageFile(at: url).get()
     }
 
     static func data(_ url: URL) -> Data? {

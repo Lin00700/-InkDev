@@ -276,6 +276,15 @@ struct FontLabView: View {
                 }
             }
         }
+        .onAppear { consumeExternalImport() }
+        .onReceive(InkImportRouter.shared.$pending) { _ in consumeExternalImport() }
+    }
+
+    /// 从外部打开的 .ttf / .otf / .ttc
+    private func consumeExternalImport() {
+        guard let request = InkImportRouter.shared.pending, request.kind == .font else { return }
+        InkImportRouter.shared.consume(request)
+        load(url: request.url)
     }
 
     private func load(url: URL) {

@@ -333,7 +333,7 @@ struct GlossaryView: View {
 
 // MARK: - 文件导入
 
-enum FileKind {
+enum FileKind: Hashable {
     case ipa
     case profile
     case p12
@@ -356,34 +356,56 @@ enum FileKind {
         }
     }
 
-    var allowedTypes: [UTType] {
+    /// 选择器一律放开到 `.item`。系统没登记 UTI 的 .ipa / .deb / .ips / .mobileprovision
+    /// 如果在内容类型上收紧，会在「文件」App 里变灰点不了，所以这里不做类型过滤，
+    /// 选完再按后缀核对，避免误选。
+    var pickerTypes: [UTType] { [.item] }
+
+    /// 用来核对选中的后缀；.any 不核对
+    var expectedExtensions: [String] {
         switch self {
-        case .ipa:
-            return [UTType(filenameExtension: "ipa") ?? .data, .data, .archive, .zip]
-        case .profile:
-            return [UTType(filenameExtension: "mobileprovision") ?? .data, .data]
-        case .p12:
-            return [UTType(filenameExtension: "p12") ?? .data,
-                    UTType(filenameExtension: "pfx") ?? .data,
-                    .data]
-        case .crash:
-            return [UTType(filenameExtension: "ips") ?? .data,
-                    UTType(filenameExtension: "crash") ?? .data,
-                    .plainText, .data]
-        case .font:
-            return [UTType(filenameExtension: "ttf") ?? .font,
-                    UTType(filenameExtension: "otf") ?? .font,
-                    UTType(filenameExtension: "ttc") ?? .font,
-                    .font, .data]
-        case .plist:
-            return [UTType(filenameExtension: "plist") ?? .data, .data]
-        case .deb:
-            return [UTType(filenameExtension: "deb") ?? .data,
-                    UTType(filenameExtension: "dpkg") ?? .data,
-                    .data]
-        case .any:
-            return [.data, .item]
+        case .ipa: return ["ipa", "zip"]
+        case .profile: return ["mobileprovision", "provisionprofile"]
+        case .p12: return ["p12", "pfx"]
+        case .crash: return ["ips", "crash", "panic", "txt", "log"]
+        case .font: return ["ttf", "otf", "ttc", "otc"]
+        case .plist: return ["plist", "mobileconfig"]
+        case .deb: return ["deb", "udeb"]
+        case .any: return []
         }
+    }
+
+    var expectedHint: String {
+        switch self {
+        case .ipa: return ".ipa 安装包"
+        case .profile: return ".mobileprovision 描述文件"
+        case .p12: return ".p12 证书"
+        case .crash: return ".ips / .crash 崩溃日志"
+        case .font: return ".ttf / .otf 字体"
+        case .plist: return ".plist 文件"
+        case .deb: return ".deb 安装包"
+        case .any: return "任意文件"
+        }
+    }
+
+    /// 这个类型的文件交给哪个模块处理
+    var module: InkModule {
+        switch self {
+        case .ipa: return .ipa
+        case .deb: return .deb
+        case .profile, .p12: return .cert
+        case .crash: return .crash
+        case .font, .plist: return .format
+        case .any: return .ipa
+        }
+    }
+
+    /// 按后缀判断文件类型；认不出来返回 nil
+    static func kind(forExtension ext: String) -> FileKind? {
+        let lower = ext.lowercased()
+        guard !lower.isEmpty else { return nil }
+        let ordered: [FileKind] = [.deb, .profile, .p12, .crash, .font, .plist, .ipa]
+        return ordered.first { $0.expectedExtensions.contains(lower) }
     }
 }
 
@@ -395,6 +417,8 @@ struct FileImportButton: View {
     var onPick: (URL) -> Void
 
     @State private var isPresented = false
+    @State private var errorMessage: String?
+    @State private var mismatchedURL: URL?
 
     var body: some View {
         Button {
@@ -417,21 +441,64 @@ struct FileImportButton: View {
             )
         }
         .buttonStyle(.plain)
-        .fileImporter(isPresented: $isPresented,
-                      allowedContentTypes: kind.allowedTypes,
-                      allowsMultipleSelection: false) { result in
-            switch result {
-            case .success(let urls):
-                guard let url = urls.first else { return }
-                let didStart = url.startAccessingSecurityScopedResource()
-                let copy = FileStore.stage(url)
-                if didStart { url.stopAccessingSecurityScopedResource() }
-                if let copy = copy {
-                    onPick(copy)
-                }
-            case .failure:
-                break
+        .sheet(isPresented: $isPresented) {
+            InkDocumentPicker(contentTypes: kind.pickerTypes) { url in
+                isPresented = false
+                receive(url)
+            } onCancel: {
+                isPresented = false
             }
+        }
+        .alert("这个文件打不开", isPresented: Binding(
+            get: { errorMessage != nil },
+            set: { if !$0 { errorMessage = nil } }
+        )) {
+            Button("知道了", role: .cancel) { errorMessage = nil }
+        } message: {
+            Text(errorMessage ?? "")
+        }
+        .confirmationDialog("文件类型对不上", isPresented: Binding(
+            get: { mismatchedURL != nil },
+            set: { if !$0 { mismatchedURL = nil } }
+        ), titleVisibility: .visible) {
+            Button("仍然尝试") {
+                if let url = mismatchedURL {
+                    mismatchedURL = nil
+                    deliver(url)
+                }
+            }
+            Button("重新选择") {
+                mismatchedURL = nil
+                reopenPicker()
+            }
+            Button("取消", role: .cancel) { mismatchedURL = nil }
+        } message: {
+            Text("这里期待的是\(kind.expectedHint)，选中的像是别的类型。仍然可以试着解析，但可能读不出来。")
+        }
+    }
+
+    private func receive(_ url: URL) {
+        let ext = url.pathExtension.lowercased()
+        if kind != .any, !ext.isEmpty, !kind.expectedExtensions.contains(ext) {
+            mismatchedURL = url
+            return
+        }
+        deliver(url)
+    }
+
+    private func deliver(_ url: URL) {
+        switch FileStore.stageFile(at: url) {
+        case .success(let staged):
+            onPick(staged)
+        case .failure(let failure):
+            errorMessage = failure.message
+        }
+    }
+
+    private func reopenPicker() {
+        // 等提示收完再弹选择器，否则系统会丢掉这次呈现
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            isPresented = true
         }
     }
 }

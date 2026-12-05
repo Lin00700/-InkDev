@@ -120,6 +120,16 @@ struct IPAModuleView: View {
             .padding(.top, 8)
             .padding(.bottom, 26)
         }
+        .onAppear { consumeExternalImport() }
+        .onReceive(InkImportRouter.shared.$pending) { _ in consumeExternalImport() }
+    }
+
+    /// 从「文件」App / 全能签「用其他应用打开」进来的 .ipa
+    private func consumeExternalImport() {
+        guard let request = InkImportRouter.shared.pending, request.kind == .ipa else { return }
+        InkImportRouter.shared.consume(request)
+        selectedBinary = 0
+        model.load(url: request.url)
     }
 
     // MARK: 未导入时的介绍

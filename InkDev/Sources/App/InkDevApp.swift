@@ -53,6 +53,8 @@ struct RootView: View {
     @State private var selected: InkModule = .ipa
     @State private var showGlossary = false
     @State private var showAbout = false
+    @StateObject private var router = InkImportRouter.shared
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         ZStack {
@@ -94,6 +96,28 @@ struct RootView: View {
         }
         .sheet(isPresented: $showAbout) {
             AboutView()
+        }
+        .onOpenURL { url in
+            router.accept(url: url)
+        }
+        .onReceive(router.$pending) { request in
+            guard let request = request else { return }
+            withAnimation(.easeInOut(duration: 0.16)) {
+                selected = request.module
+            }
+        }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active {
+                router.importInboxIfNeeded()
+            }
+        }
+        .alert("打不开这个文件", isPresented: Binding(
+            get: { router.message != nil },
+            set: { if !$0 { router.message = nil } }
+        )) {
+            Button("知道了", role: .cancel) { router.message = nil }
+        } message: {
+            Text(router.message ?? "")
         }
     }
 
