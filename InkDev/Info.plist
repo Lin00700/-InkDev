@@ -103,6 +103,27 @@
 		</dict>
 		<dict>
 			<key>UTTypeIdentifier</key>
+			<string>com.lin.inkdev.dylib</string>
+			<key>UTTypeDescription</key>
+			<string>Mach-O 动态库</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+				<string>public.executable</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>dylib</string>
+					<string>so</string>
+				</array>
+				<key>public.mime-type</key>
+				<string>application/octet-stream</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
 			<string>com.apple.mobileprovision</string>
 			<key>UTTypeDescription</key>
 			<string>iOS 描述文件</string>
@@ -235,6 +256,24 @@
 			<key>LSItemContentTypes</key>
 			<array>
 				<string>org.debian.deb-archive</string>
+				<string>public.data</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Mach-O 动态库</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>dylib</string>
+				<string>so</string>
+			</array>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.lin.inkdev.dylib</string>
 				<string>public.data</string>
 			</array>
 		</dict>

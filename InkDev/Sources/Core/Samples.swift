@@ -29,6 +29,7 @@ enum SampleLibrary {
     static var p12: URL? { url("sample-developer.p12") }
     static var crash: URL? { url("sample-crash.ips") }
     static var deb: URL? { url("sample-tweak.deb") }
+    static var dylib: URL? { url("sample-tweak.dylib") }
     static var profilePlist: URL? { url("sample-profile.plist") }
     static var ipaV2: URL? { url("sample-app-v2.ipa") }
     static var dsym: URL? { url("sample-app.dSYM.zip") }

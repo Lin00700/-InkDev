@@ -5,6 +5,7 @@ import Foundation
 enum ReportKind: String, Codable, CaseIterable, Identifiable {
     case security = "IPA 安全"
     case deb = "DEB 安检"
+    case dylib = "DYLIB 检测"
     case signing = "签名核验"
     case crash = "崩溃诊断"
     case config = "配置分析"
@@ -17,6 +18,7 @@ enum ReportKind: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .security: return "shield.lefthalf.filled"
         case .deb: return "shippingbox"
+        case .dylib: return "puzzlepiece.extension"
         case .signing: return "checkmark.seal"
         case .crash: return "stethoscope"
         case .config: return "doc.text"

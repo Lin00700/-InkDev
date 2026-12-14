@@ -341,6 +341,7 @@ enum FileKind: Hashable {
     case font
     case plist
     case deb
+    case dylib
     case dsym
     case sqlite
     case config
@@ -355,6 +356,7 @@ enum FileKind: Hashable {
         case .font: return "选择 .ttf / .otf"
         case .plist: return "选择 .plist"
         case .deb: return "选择 .deb 文件"
+        case .dylib: return "选择 .dylib 文件"
         case .dsym: return "选择 .dSYM.zip"
         case .sqlite: return "选择 .sqlite / .db"
         case .config: return "选择配置文件"
@@ -377,6 +379,7 @@ enum FileKind: Hashable {
         case .font: return ["ttf", "otf", "ttc", "otc"]
         case .plist: return ["plist", "mobileconfig"]
         case .deb: return ["deb", "udeb"]
+        case .dylib: return ["dylib", "so", "framework"]
         case .dsym: return ["dsym", "dwarf", "zip"]
         case .sqlite: return ["sqlite", "sqlite3", "db", "db3"]
         case .config: return ["plist", "json", "xml", "entitlements", "mobileconfig", "conf"]
@@ -393,6 +396,7 @@ enum FileKind: Hashable {
         case .font: return ".ttf / .otf 字体"
         case .plist: return ".plist 文件"
         case .deb: return ".deb 安装包"
+        case .dylib: return ".dylib 动态库"
         case .dsym: return ".dSYM.zip 或 DWARF 文件"
         case .sqlite: return ".sqlite / .db 数据库"
         case .config: return ".plist / .json / .entitlements 配置"
@@ -404,7 +408,7 @@ enum FileKind: Hashable {
     var module: InkModule {
         switch self {
         case .ipa: return .ipa
-        case .deb: return .deb
+        case .deb, .dylib: return .deb
         case .profile, .p12: return .cert
         case .crash, .dsym: return .crash
         case .font, .plist, .sqlite, .config: return .format
@@ -416,7 +420,7 @@ enum FileKind: Hashable {
     static func kind(forExtension ext: String) -> FileKind? {
         let lower = ext.lowercased()
         guard !lower.isEmpty else { return nil }
-        let ordered: [FileKind] = [.deb, .profile, .p12, .dsym, .sqlite, .crash, .font, .plist, .config, .ipa]
+        let ordered: [FileKind] = [.dylib, .deb, .profile, .p12, .dsym, .sqlite, .crash, .font, .plist, .config, .ipa]
         return ordered.first { $0.expectedExtensions.contains(lower) }
     }
 }

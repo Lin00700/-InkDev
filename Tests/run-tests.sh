@@ -4,7 +4,7 @@
 # 只编译不依赖 UIKit / SwiftUI 的纯 Swift 引擎：
 #   Utilities / FormatTools / Deflate / ZipArchive / MachOParser / IPAAnalyzer /
 #   X509Summary / CrashLog / SecurityScanner / MachOAdvanced / IPADiff /
-#   SigningCenter / CrashSymbolicator / FileToolbox / ConfigEditor / ReportCenter
+#   SigningCenter / CrashSymbolicator / FileToolbox / ConfigEditor / ReportCenter / DylibAnalyzer
 #
 # 用法：SWIFT_TOOLCHAIN=/path/to/swift-6.0.3-RELEASE-ubuntu22.04 ./Tests/run-tests.sh
 set -e
@@ -58,7 +58,7 @@ SOURCES="$SHIMS/Shims.swift $SHIMS/CompressionShim.swift $SHIMS/Utilities.swift 
 $CORE/FormatTools.swift $CORE/Deflate.swift $CORE/MachOParser.swift $CORE/IPAAnalyzer.swift $CORE/X509Summary.swift \
 $CORE/CrashLog.swift $CORE/DebScanner.swift $CORE/SecurityScanner.swift $CORE/MachOAdvanced.swift $CORE/IPADiff.swift \
 $CORE/SigningCenter.swift $CORE/CrashSymbolicator.swift $CORE/FileToolbox.swift $CORE/ConfigEditor.swift \
-$CORE/ReportCenter.swift $CORE/DebBehavior.swift $ROOT/Tests/main.swift"
+$CORE/ReportCenter.swift $CORE/DebBehavior.swift $CORE/DylibAnalyzer.swift $ROOT/Tests/main.swift"
 
 echo "== 类型检查 =="
 swiftc -typecheck \

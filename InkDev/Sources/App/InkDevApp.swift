@@ -224,7 +224,7 @@ struct AboutView: View {
                             Text("墨匠 InkDev")
                                 .font(InkFont.title(22))
                                 .foregroundColor(InkColor.ink)
-                            Text("版本 2.0.0 · iOS 16+")
+                            Text("版本 2.1.0 · iOS 16+")
                                 .font(InkFont.body(11))
                                 .foregroundColor(InkColor.inkFaint)
                         }
@@ -234,13 +234,13 @@ struct AboutView: View {
                     InkNotice(level: .success, text: "默认离线：.ipa、.deb、证书、崩溃日志、SQLite、dSYM 都只在本机解析，绝不上传。只有 AI 对话、网络诊断、API 调试在你主动点按时联网。")
 
                     VStack(alignment: .leading, spacing: 8) {
-                        InkSectionTitle(title: "六个模块 · 11 项专业能力")
+                        InkSectionTitle(title: "六大模块 · 12 项专业能力")
                         aboutRow("shippingbox", "透视", "单包、深度安全扫描、Mach-O 高级分析、双包对比。")
                         aboutRow("checkmark.seal", "验签", "单份验签、多份签名与描述文件并排对比、UDID 授权。")
                         aboutRow("stethoscope", "诊断", "批量崩溃、dSYM 符号化、中文报告、AI 技术诊断。")
                         aboutRow("square.grid.2x2", "工坊", "配置编辑、SQLite 浏览器、IPA·DEB 文件管理。")
                         aboutRow("gauge", "探针", "系统监控与压测、网络与 DNS、API 调试实验室。")
-                        aboutRow("shield.lefthalf.filled", "安检", "六维 DEB 行为矩阵、报告中心（HTML / JSON / PDF）。")
+                        aboutRow("shield.lefthalf.filled", "安检", "六维 DEB 行为矩阵、DYLIB 注入与敏感行为检测、报告中心（HTML / JSON / PDF）。")
                     }
                     .inkCard()
 

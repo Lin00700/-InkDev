@@ -163,6 +163,45 @@ func makeIPAAnalysis(fileName: String,
                        binariesScanned: 0)
 }
 
+// MARK: - DYLIB 测试数据
+
+/// 造一个最小但结构合法的动态库：只有 ID 与依赖命令，用来验证依赖分级
+func makeMinimalDylib(loadPaths: [String], fileType: UInt32 = 6) -> Data {
+    func dylibCommand(_ path: String, isId: Bool) -> [UInt8] {
+        var payload = Array(path.utf8)
+        payload.append(0)
+        var cmdsize = 24 + payload.count
+        while cmdsize % 8 != 0 { cmdsize += 1 }
+        while payload.count < cmdsize - 24 { payload.append(0) }
+        var out: [UInt8] = []
+        out += le32(isId ? 0xD : 0xC)
+        out += le32(UInt32(cmdsize))
+        out += le32(24)
+        out += le32(0)
+        out += le32(0x10000)
+        out += le32(0x10000)
+        out += payload
+        return out
+    }
+    var commands: [UInt8] = []
+    commands += dylibCommand("/tmp/minimal.dylib", isId: true)
+    for path in loadPaths {
+        commands += dylibCommand(path, isId: false)
+    }
+    var bytes: [UInt8] = []
+    bytes += le32(0xFEEDFACF)
+    bytes += le32(0x0100000C)
+    bytes += le32(0)
+    bytes += le32(fileType)
+    bytes += le32(UInt32(loadPaths.count + 1))
+    bytes += le32(UInt32(commands.count))
+    bytes += le32(0)
+    bytes += le32(0)
+    bytes += commands
+    bytes += [UInt8](repeating: 0, count: 64)
+    return Data(bytes)
+}
+
 // MARK: - 开始测试
 
 print("墨匠 InkDev 核心引擎单元测试")
@@ -482,6 +521,132 @@ do {
             check(thread?.frames.first?.resolvedSymbol?.contains("InkBrushView") == true, "首帧还原到 InkBrushView")
         } else {
             check(false, "示例崩溃与 dSYM 可加载")
+        }
+    }
+}
+
+// 14. DYLIB 检测引擎
+do {
+    print("[14] DYLIB 检测引擎")
+
+    // 字符串提取
+    let sampleText = Array("hello\0abc\0https://api.example.com/v1/config\0".utf8)
+    let extracted = DylibAnalyzer.printableStrings(sampleText, minLength: 5, limit: 1024, maxCount: 50)
+    checkEqual(extracted.first, "hello", "字符串提取首条")
+    check(extracted.contains("https://api.example.com/v1/config"), "字符串提取保留网址")
+    check(!extracted.contains("abc"), "短于最小长度的串被丢掉")
+
+    // 熵值与 log2
+    let uniform = (0..<256).map { UInt8($0) }
+    check(abs(DylibAnalyzer.shannonEntropy(uniform) - 8.0) < 0.001, "256 种字节的熵为 8")
+    check(DylibAnalyzer.shannonEntropy([UInt8](repeating: 0x41, count: 4096)) < 0.001, "全相同字节的熵为 0")
+    check(abs(DylibAnalyzer.log2Value(1024.0) - 10.0) < 0.0001, "log2 精度")
+
+    // 合法 Mach-O：系统依赖 → 绿
+    let systemLib = DylibAnalyzer.analyze(data: makeMinimalDylib(loadPaths: ["/System/Library/Frameworks/UIKit.framework/UIKit",
+                                                                        "/usr/lib/libobjc.A.dylib"]),
+                                          fileName: "system.dylib")
+    check(systemLib.analysis != nil, "最小动态库可解析", systemLib.error ?? "")
+    checkEqual(systemLib.analysis?.overall, .green, "只依赖系统库时总评为绿")
+    checkEqual(systemLib.analysis?.systemDependencyCount, 2, "系统库计数")
+    checkEqual(systemLib.analysis?.primarySlice?.installName, "/tmp/minimal.dylib", "读出 LC_ID_DYLIB")
+
+    // 可疑私有路径 → 红
+    let hiddenLib = DylibAnalyzer.analyze(data: makeMinimalDylib(loadPaths: ["/var/mobile/Media/payload/hook.dylib"]),
+                                          fileName: "hidden.dylib")
+    checkEqual(hiddenLib.analysis?.overall, .red, "从可写目录加载代码时总评为红")
+    check(hiddenLib.analysis?.dependencies.first?.level == .red, "可疑依赖单独标红")
+    check((hiddenLib.analysis?.headline ?? "").contains("依赖") || (hiddenLib.analysis?.headline ?? "").contains("高危"), "结论提到高危分项")
+
+    // 非法数据
+    let notMachO = DylibAnalyzer.analyze(data: Data("这不是二进制".utf8), fileName: "fake.dylib")
+    check(notMachO.analysis == nil, "非 Mach-O 不返回结果")
+    check((notMachO.error ?? "").contains("Mach-O"), "非 Mach-O 的错误提到 Mach-O", notMachO.error ?? "")
+    let tiny = DylibAnalyzer.analyze(data: Data([0xCF, 0xFA]), fileName: "tiny.dylib")
+    check(tiny.analysis == nil && tiny.error != nil, "过短文件给出错误")
+
+    // 真实示例样本
+    let samples = ProcessInfo.processInfo.environment["INKDEV_SAMPLES"] ?? ""
+    if samples.isEmpty {
+        print("  - 跳过示例 dylib：没有设置 INKDEV_SAMPLES")
+    } else {
+        let sampleURL = URL(fileURLWithPath: samples + "/sample-tweak.dylib")
+        let result = DylibAnalyzer.analyze(url: sampleURL)
+        check(result.error == nil, "示例 dylib 可解析", result.error ?? "")
+        if let analysis = result.analysis {
+            checkEqual(analysis.archList, "arm64", "示例架构")
+            check(!analysis.isFat, "示例是单切片")
+            checkEqual(analysis.primarySlice?.fileTypeRaw, 6, "示例是动态库类型")
+            checkEqual(analysis.primarySlice?.minimumOS, "15.0", "示例最低系统版本")
+            checkEqual(analysis.primarySlice?.sdkVersion, "17.0", "示例 SDK 版本")
+            checkEqual(analysis.primarySlice?.platform, "iOS", "示例编译平台")
+            check(analysis.primarySlice?.installName == "@rpath/sample-tweak.dylib", "示例 LC_ID_DYLIB")
+            check(analysis.primarySlice?.rpaths.contains("@loader_path/../Frameworks") == true, "示例 LC_RPATH")
+            check(analysis.dependencies.contains { $0.path.contains("CydiaSubstrate") && $0.category == .jailbreakFramework },
+                  "识别 CydiaSubstrate 注入依赖")
+            check(analysis.dependencies.contains { $0.kind == .weakLoad }, "识别 LC_LOAD_WEAK_DYLIB")
+            check(analysis.dependencies.contains { $0.kind == .reexport }, "识别 LC_REEXPORT_DYLIB")
+            check(analysis.dependencies.contains { $0.category == .system }, "区分系统库")
+            check(analysis.jailbreakDependencyCount >= 1, "越狱依赖计数")
+            check(analysis.hooks.contains { $0.name == "MSHookMessageEx" }, "识别 MSHookMessageEx")
+            check(analysis.hooks.contains { $0.family == "Logos" }, "识别 Logos 签名痕迹")
+            check(analysis.privacy.contains { $0.area == "剪贴板" }, "识别剪贴板")
+            check(analysis.privacy.contains { $0.area == "钥匙串" }, "识别钥匙串")
+            check(analysis.privacy.contains { $0.area == "定位" }, "识别定位")
+            check(analysis.privacy.contains { $0.area == "通讯录" }, "识别通讯录")
+            check(analysis.endpoints.contains { $0.kind == .url && $0.value.contains("api.example-tweak.com") }, "提取外联网址")
+            check(analysis.endpoints.contains { $0.kind == .domain && $0.value == "tracker.example.net" }, "提取独立域名")
+            check(analysis.endpoints.contains { $0.kind == .bundleID && $0.value == "com.apple.springboard" }, "识别 Bundle ID")
+            checkEqual(analysis.overall, .yellow, "无害示例总评为黄")
+            checkEqual(analysis.risk.count, 6, "生成六个风险分项")
+            check(analysis.risk.contains { $0.key == "network" && $0.level == .yellow }, "外联分项为黄")
+            check(analysis.risk.contains { $0.key == "hooks" && $0.level == .yellow }, "Hook 分项为黄")
+            check(analysis.sha256.count == 64, "计算 SHA-256")
+            let markdown = analysis.markdown
+            check(markdown.contains("## 依赖清单"), "报告含依赖清单")
+            check(markdown.contains("## 外联字符串"), "报告含外联字符串")
+            check(markdown.contains("## 风险分项"), "报告含风险分项")
+            check(markdown.contains("sample-tweak.dylib"), "报告标题含文件名")
+
+            // 胖二进制：把同一个切片改个 cputype 再拼成 FAT
+            if let data = FileStore.data(sampleURL) {
+                var second = [UInt8](data)
+                if second.count > 8 {
+                    second[4] = 0x07; second[5] = 0x00; second[6] = 0x00; second[7] = 0x01
+                }
+                let first = [UInt8](data)
+                let boundary = 0x4000
+                let offsetA = boundary
+                let offsetB = ((offsetA + first.count) / boundary + 1) * boundary
+                var fat: [UInt8] = [0xCA, 0xFE, 0xBA, 0xBE]
+                fat += be32(2)
+                fat += be32(0x0100000C) + be32(0) + be32(UInt32(offsetA)) + be32(UInt32(first.count)) + be32(12)
+                fat += be32(0x01000007) + be32(0) + be32(UInt32(offsetB)) + be32(UInt32(second.count)) + be32(12)
+                while fat.count < offsetA { fat.append(0) }
+                fat += first
+                while fat.count < offsetB { fat.append(0) }
+                fat += second
+                let fatResult = DylibAnalyzer.analyze(data: Data(fat), fileName: "sample-tweak-fat.dylib")
+                check(fatResult.analysis?.isFat == true, "胖二进制识别")
+                checkEqual(fatResult.analysis?.slices.count, 2, "胖二进制切片数")
+                check(fatResult.analysis?.archList.contains("arm64") == true, "胖二进制含 arm64")
+                check(fatResult.analysis?.archList.contains("x86_64") == true, "胖二进制含 x86_64")
+                check(fatResult.analysis?.dependencies.count == analysis.dependencies.count, "胖二进制依赖去重")
+            }
+        }
+
+        // 真实 Mach-O（示例 IPA 里的可执行文件）也能走通
+        if let ipaData = FileStore.data(URL(fileURLWithPath: samples + "/sample-app.ipa")),
+           let archive = ZipArchive(data: ipaData) {
+            if let entry = archive.entries.first(where: { $0.name.hasSuffix("/InkDemo") || $0.name.hasSuffix("/App") }),
+               let binary = archive.extract(entry) {
+                let real = DylibAnalyzer.analyze(data: binary, fileName: "App")
+                check(real.error == nil, "真实可执行文件也能解析", real.error ?? "")
+                check(real.analysis?.primarySlice?.fileTypeRaw == 2, "识别出 EXECUTE 类型")
+                check((real.analysis?.risk.count ?? 0) == 6, "真实文件也给出六个分项")
+            } else {
+                print("  - 跳过真实 Mach-O：示例 IPA 里没找到主程序")
+            }
         }
     }
 }
