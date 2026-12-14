@@ -158,7 +158,7 @@ struct DylibSliceReport: Identifiable {
     }
 
     var symbolLine: String {
-        "符号 \(symbolCount) · 导入 \(importedCount) · 导出 \(exportedCount)"
+        "共 \(symbolCount) 个 · 导入 \(importedCount) · 导出 \(exportedCount)"
     }
 }
 
@@ -685,7 +685,7 @@ enum DylibAnalyzer {
         let sampleLimit = 262_144
         var sample: [UInt8] = []
         let start = Int(offset)
-        if start > 0, start < bytes.count, size >= 512 {
+        if start > 0, start < bytes.count, size >= 64 {
             let length = Int(min(size, UInt64(sampleLimit)))
             let end = min(bytes.count, start + length)
             if end > start {
